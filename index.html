@@ -786,6 +786,8 @@
       studentToken: '#MST-4092',
       adminTab: 'finance',
       adminOrderFilter: 'All',
+      adminDbTable: 'students',
+      adminDbSearch: '',
       menuCategory: 'All',
       vegOnly: false,
       searchQuery: '',
@@ -1435,15 +1437,113 @@
           </div>
         `;
       } else {
+        const tables = [
+          { id: 'students', label: 'Students', count: db.students.length },
+          { id: 'admins', label: 'Admins', count: db.admins.length },
+          { id: 'orders', label: 'Orders', count: db.orders.length },
+          { id: 'transactions', label: 'Transactions', count: db.transactions.length },
+          { id: 'menu', label: 'Menu Items', count: db.menu.length }
+        ];
+        const q = ui.adminDbSearch.trim().toLowerCase();
+        const match = (obj) => !q || JSON.stringify(obj).toLowerCase().includes(q);
+
+        let headers = [];
+        let rowsHtml = '';
+
+        if (ui.adminDbTable === 'students') {
+          headers = ['Mess ID', 'Name', 'Gmail', 'Hostel', 'Plan', 'Wallet', 'Dues', 'Status'];
+          const rows = db.students.filter(match);
+          rowsHtml = rows.map(r => `
+            <tr class="border-t border-[#E8E4DC] hover:bg-[#FAF8F5]/70 transition-colors">
+              <td class="px-4 py-3 font-medium tabular-nums text-[#141413]">${r.id}</td>
+              <td class="px-4 py-3 font-semibold text-[#141413]">${r.name}</td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.email}</td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.hostel || '—'}</td>
+              <td class="px-4 py-3">${r.plan && plans[r.plan] ? plans[r.plan].name : 'None'}</td>
+              <td class="px-4 py-3 tabular-nums font-medium text-[#3A6B52]">₹${r.wallet}</td>
+              <td class="px-4 py-3 tabular-nums font-medium ${r.dues > 0 ? 'text-[#D95D39]' : 'text-[#6B6A65]'}">₹${r.dues}</td>
+              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${r.status === 'Active' ? 'bg-[#3A6B52]/10 text-[#3A6B52]' : 'bg-[#D95D39]/10 text-[#D95D39]'}">${r.status}</span></td>
+            </tr>
+          `).join('');
+        } else if (ui.adminDbTable === 'admins') {
+          headers = ['Admin ID', 'Name', 'Gmail', 'Role'];
+          const rows = db.admins.filter(match);
+          rowsHtml = rows.map(r => `
+            <tr class="border-t border-[#E8E4DC] hover:bg-[#FAF8F5]/70 transition-colors">
+              <td class="px-4 py-3 font-medium tabular-nums">${r.id}</td>
+              <td class="px-4 py-3 font-semibold text-[#141413]">${r.name}</td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.email}</td>
+              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-[#141413] text-white">Master Admin</span></td>
+            </tr>
+          `).join('');
+        } else if (ui.adminDbTable === 'orders') {
+          headers = ['Order ID', 'Portal', 'Customer / Student', 'Items', 'Method', 'Total', 'Status', 'Date'];
+          const rows = db.orders.filter(match);
+          rowsHtml = rows.map(r => `
+            <tr class="border-t border-[#E8E4DC] hover:bg-[#FAF8F5]/70 transition-colors">
+              <td class="px-4 py-3 font-semibold tabular-nums">${r.id}</td>
+              <td class="px-4 py-3">${r.role}</td>
+              <td class="px-4 py-3 font-medium text-[#141413]">${r.actorName}</td>
+              <td class="px-4 py-3 text-[#6B6A65] max-w-[220px] truncate">${r.items}</td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.payMethod}</td>
+              <td class="px-4 py-3 tabular-nums font-semibold">₹${r.total}</td>
+              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${r.status === 'Served' ? 'bg-[#EFECE6] text-[#6B6A65]' : r.status === 'Ready' ? 'bg-[#3A6B52]/10 text-[#3A6B52]' : 'bg-[#D95D39]/10 text-[#D95D39]'}">${r.status}</span></td>
+              <td class="px-4 py-3 tabular-nums text-[#6B6A65]">${r.date}</td>
+            </tr>
+          `).join('');
+        } else if (ui.adminDbTable === 'transactions') {
+          headers = ['Txn ID', 'Portal', 'Account', 'Description', 'Method', 'Amount', 'Date'];
+          const rows = db.transactions.filter(match);
+          rowsHtml = rows.map(r => `
+            <tr class="border-t border-[#E8E4DC] hover:bg-[#FAF8F5]/70 transition-colors">
+              <td class="px-4 py-3 font-semibold tabular-nums">${r.id}</td>
+              <td class="px-4 py-3">${r.role}</td>
+              <td class="px-4 py-3 font-medium text-[#141413]">${r.actor}</td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.type}</td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.method}</td>
+              <td class="px-4 py-3 tabular-nums font-semibold ${r.amount < 0 ? 'text-[#D95D39]' : 'text-[#3A6B52]'}">${r.amount < 0 ? '-' : '+'}₹${Math.abs(r.amount)}</td>
+              <td class="px-4 py-3 tabular-nums text-[#6B6A65]">${r.date}</td>
+            </tr>
+          `).join('');
+        } else {
+          headers = ['ID', 'Dish Name', 'Category', 'Diet', 'Prep Time', 'Price', 'Availability'];
+          const rows = db.menu.filter(match);
+          rowsHtml = rows.map(r => `
+            <tr class="border-t border-[#E8E4DC] hover:bg-[#FAF8F5]/70 transition-colors">
+              <td class="px-4 py-3 font-medium tabular-nums text-[#6B6A65]">#${r.id}</td>
+              <td class="px-4 py-3 font-semibold text-[#141413]">${r.name}</td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.category}</td>
+              <td class="px-4 py-3"><span class="inline-flex items-center gap-1 text-[11px] font-medium ${r.veg ? 'text-[#3A6B52]' : 'text-[#D95D39]'}"><span class="w-1.5 h-1.5 rounded-full ${r.veg ? 'bg-[#3A6B52]' : 'bg-[#D95D39]'}"></span>${r.veg ? 'Veg' : 'Non-Veg'}</span></td>
+              <td class="px-4 py-3 text-[#6B6A65]">${r.prep}</td>
+              <td class="px-4 py-3 tabular-nums font-semibold">₹${r.price}</td>
+              <td class="px-4 py-3"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold ${r.available ? 'bg-[#3A6B52]/10 text-[#3A6B52]' : 'bg-[#EFECE6] text-[#6B6A65]'}">${r.available ? 'Available' : 'Sold Out'}</span></td>
+            </tr>
+          `).join('');
+        }
+
         host.innerHTML = `
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
-            <div class="bg-white rounded-2xl border border-[#E8E4DC] p-5 space-y-2">
-              <div class="text-xs font-semibold uppercase tracking-wider text-[#3A6B52]">Students Database (${db.students.length})</div>
-              <pre class="text-[11px] bg-[#FAF8F5] p-3 rounded-xl overflow-x-auto max-h-64">${JSON.stringify(db.students.map(({password, ...rest}) => rest), null, 2)}</pre>
+          <div class="bg-white rounded-3xl border border-[#E8E4DC] overflow-hidden shadow-xs">
+            <div class="p-4 sm:p-5 border-b border-[#E8E4DC] flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0">
+                ${tables.map(t => `
+                  <button type="button" data-db-table="${t.id}" class="db-table-btn px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-all ${ui.adminDbTable === t.id ? 'bg-[#141413] text-white' : 'bg-[#FAF8F5] border border-[#E8E4DC] text-[#6B6A65] hover:text-[#141413]'}">
+                    ${t.label} <span class="ml-1 opacity-70 tabular-nums">(${t.count})</span>
+                  </button>
+                `).join('')}
+              </div>
+              <div class="relative w-full md:w-64">
+                <input id="adminDbSearchInput" type="text" value="${ui.adminDbSearch.replace(/"/g, '&quot;')}" placeholder="Filter table records..." class="w-full px-3.5 py-1.5 rounded-full bg-[#FAF8F5] border border-[#E8E4DC] text-xs text-[#141413] placeholder:text-[#6B6A65] focus:outline-none focus:border-[#141413]" />
+              </div>
             </div>
-            <div class="bg-white rounded-2xl border border-[#E8E4DC] p-5 space-y-2">
-              <div class="text-xs font-semibold uppercase tracking-wider text-[#D95D39]">Admins &amp; Transactions (${db.transactions.length})</div>
-              <pre class="text-[11px] bg-[#FAF8F5] p-3 rounded-xl overflow-x-auto max-h-64">${JSON.stringify({ admins: db.admins.map(({password, ...r}) => r), transactions: db.transactions }, null, 2)}</pre>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs border-collapse">
+                <thead class="bg-[#FAF8F5] text-[11px] font-semibold uppercase tracking-wider text-[#6B6A65]">
+                  <tr>${headers.map(h => `<th class="px-4 py-3 whitespace-nowrap">${h}</th>`).join('')}</tr>
+                </thead>
+                <tbody class="divide-y divide-[#E8E4DC]">
+                  ${rowsHtml || `<tr><td colspan="${headers.length}" class="px-4 py-8 text-center text-[#6B6A65]">No matching records found.</td></tr>`}
+                </tbody>
+              </table>
             </div>
           </div>
         `;
@@ -1754,6 +1854,9 @@
         const ofilt = e.target.closest('.ofilt-btn');
         if (ofilt) { ui.adminOrderFilter = ofilt.dataset.ofilt; renderAdminConsole(); return; }
 
+        const dbBtn = e.target.closest('.db-table-btn');
+        if (dbBtn) { ui.adminDbTable = dbBtn.dataset.dbTable; renderAdminConsole(); return; }
+
         const tDish = e.target.closest('.toggle-dish-btn');
         if (tDish) {
           const d = db.menu.find(x => x.id === Number(tDish.dataset.toggleDish));
@@ -1762,6 +1865,16 @@
           renderAdminConsole();
           showToast(`${d.name} is now ${d.available ? 'Available' : 'Sold Out'}`);
           return;
+        }
+      });
+
+      document.getElementById('adminTabContent').addEventListener('input', e => {
+        if (e.target.id === 'adminDbSearchInput') {
+          ui.adminDbSearch = e.target.value;
+          const pos = e.target.selectionStart;
+          renderAdminConsole();
+          const inp = document.getElementById('adminDbSearchInput');
+          if (inp) { inp.focus(); inp.setSelectionRange(pos, pos); }
         }
       });
 

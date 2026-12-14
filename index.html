@@ -14,6 +14,8 @@
   <script src="https://cdn.tailwindcss.com/3.4.17" onerror="var sc=document.createElement('script');sc.src='https://cdn.tailwindcss.com';document.head.appendChild(sc);"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <style>
     :root {
       --bg-canvas: #FAF8F5;
@@ -761,21 +763,75 @@
       ]
     };
 
+    const firebaseConfig = {
+      apiKey: "AIzaSyC8Epdfpq5ZRXj9IqhjrEgjANUT1NmXSLk",
+      authDomain: "messtaurant-6b328.firebaseapp.com",
+      databaseURL: "https://messtaurant-6b328-default-rtdb.firebaseio.com",
+      projectId: "messtaurant-6b328",
+      storageBucket: "messtaurant-6b328.firebasestorage.app",
+      messagingSenderId: "259894127049",
+      appId: "1:259894127049:web:611cb72dca9b11dc5a6018"
+    };
+
+    let rtdb = null;
+    try {
+      if (typeof firebase !== 'undefined') {
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        rtdb = firebase.database();
+      }
+    } catch (e) {}
+
+    function normalizeDb(raw) {
+      const base = raw && typeof raw === 'object' ? raw : {};
+      const students = Array.isArray(base.students) ? base.students : JSON.parse(JSON.stringify(defaultDb.students));
+      students.forEach(st => {
+        if (!Array.isArray(st.skippedMeals)) st.skippedMeals = [];
+      });
+      return {
+        students,
+        admins: Array.isArray(base.admins) ? base.admins : JSON.parse(JSON.stringify(defaultDb.admins)),
+        menu: Array.isArray(base.menu) ? base.menu : JSON.parse(JSON.stringify(defaultDb.menu)),
+        orders: Array.isArray(base.orders) ? base.orders : JSON.parse(JSON.stringify(defaultDb.orders)),
+        transactions: Array.isArray(base.transactions) ? base.transactions : JSON.parse(JSON.stringify(defaultDb.transactions))
+      };
+    }
+
     function loadDb() {
       try {
         const raw = localStorage.getItem(DB_KEY);
-        if (raw) return JSON.parse(raw);
+        if (raw) return normalizeDb(JSON.parse(raw));
       } catch (e) {}
-      return JSON.parse(JSON.stringify(defaultDb));
+      return normalizeDb(defaultDb);
     }
 
     function saveDb() {
       try {
         localStorage.setItem(DB_KEY, JSON.stringify(db));
       } catch (e) {}
+      try {
+        if (rtdb) rtdb.ref('messtaurant_db').set(db);
+      } catch (e) {}
     }
 
     let db = loadDb();
+
+    if (rtdb) {
+      rtdb.ref('messtaurant_db').on('value', (snap) => {
+        const val = snap.val();
+        if (!val) {
+          rtdb.ref('messtaurant_db').set(db);
+          return;
+        }
+        db = normalizeDb(val);
+        try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+        const qBadge = document.getElementById('heroQueueCount');
+        if (qBadge) qBadge.textContent = `${db.orders.filter(o => o.status !== 'Served').length} active`;
+        if (ui.activeView === 'menu') renderMenuGrid('menuItemsGrid');
+        else if (ui.activeView === 'customer') renderCustomerWindow();
+        else if (ui.activeView === 'student') renderStudentPortal();
+        else if (ui.activeView === 'admin') renderAdminConsole();
+      });
+    }
 
     const ui = {
       activeView: 'home',
